@@ -77,7 +77,11 @@ class _CameraScreenState extends State<CameraScreen>
   final renderer = RTCVideoRenderer();
   RTCPeerConnection? peer;
   MediaStream? source;
-  bool publishing = false, rendererDisposed = false;
+  bool publishing = false,
+      rendererDisposed = false,
+      useFrontCamera = false,
+      localPreviewActive = false,
+      switchingCamera = false;
   http.Client? transport, analysisClient;
   Timer? renewal;
   StreamSubscription<String>? analysisSubscription;
@@ -91,6 +95,7 @@ class _CameraScreenState extends State<CameraScreen>
   int revision = 0;
   Timer? settingsTimer;
   bool savingSettings = false;
+
   void applySettings(Json row) {
     final next = row['detection_revision'];
     if (next is! int || next < revision) return;
@@ -133,6 +138,7 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   int generation = 0;
+
   @override
   void initState() {
     super.initState();
@@ -162,7 +168,7 @@ class _CameraScreenState extends State<CameraScreen>
     });
     final gen = ++generation;
     try {
-      if (!rendererReady) {
+      if (!rendererReady && !rendererDisposed) {
         await renderer.initialize();
         rendererReady = true;
       }
@@ -194,6 +200,7 @@ class _CameraScreenState extends State<CameraScreen>
       pc.onTrack = (event) {
         if (mounted && gen == generation && event.streams.isNotEmpty) {
           renderer.srcObject = event.streams.first;
+          setState(() => localPreviewActive = true);
         }
       };
       pc.onConnectionState = (state) {
@@ -209,17 +216,19 @@ class _CameraScreenState extends State<CameraScreen>
           RTCPeerConnectionState.RTCPeerConnectionStateFailed,
           RTCPeerConnectionState.RTCPeerConnectionStateDisconnected,
         ].contains(state)) {
-          unawaited(stop());
+          final keepLocal = publishing && source != null;
+          unawaited(stop(keepLocalSource: keepLocal));
           setState(
-            () => message =
-                'Se perdió la transmisión. Podés volver a conectarte.',
+            () => message = keepLocal
+                ? 'Sin conexión al servidor de video · vista previa local activa.'
+                : 'Se perdió la transmisión. Podés volver a conectarte.',
           );
         }
       };
       if (publish) {
         source = await navigator.mediaDevices.getUserMedia({
           'video': {
-            'facingMode': 'environment',
+            'facingMode': useFrontCamera ? 'user' : 'environment',
             'width': 640,
             'height': 480,
             'frameRate': 15,
@@ -231,6 +240,11 @@ class _CameraScreenState extends State<CameraScreen>
           return;
         }
         renderer.srcObject = source;
+        setState(() {
+          localPreviewActive = true;
+          message =
+              'Cámara local lista · conectando con el servidor de video…';
+        });
         for (final track in source!.getVideoTracks()) {
           await pc.addTrack(track, source!);
         }
@@ -332,10 +346,103 @@ class _CameraScreenState extends State<CameraScreen>
         );
       }
     } catch (e) {
-      await stop();
-      if (mounted) setState(() => message = e.toString());
+      final keepLocal = publish && source != null;
+      await stop(keepLocalSource: keepLocal);
+      if (mounted) {
+        setState(
+          () => message = keepLocal
+              ? 'Vista previa local activa · sin servidor de video (${e.toString()})'
+              : e.toString(),
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> switchCamera() async {
+    if (switchingCamera) return;
+    final tracks = source?.getVideoTracks() ?? const <MediaStreamTrack>[];
+    if (tracks.isEmpty && !localPreviewActive) return;
+
+    setState(() => switchingCamera = true);
+    final nextFront = !useFrontCamera;
+    try {
+      if (tracks.isNotEmpty) {
+        try {
+          await Helper.switchCamera(tracks.first);
+          if (!mounted) return;
+          setState(() {
+            useFrontCamera = nextFront;
+            message = nextFront
+                ? 'Cámara frontal activa · vista previa local'
+                : 'Cámara trasera activa · vista previa local';
+          });
+          return;
+        } catch (_) {
+          /* Fallback to reopening getUserMedia with explicit facingMode. */
+        }
+      }
+
+      if (!rendererReady && !rendererDisposed) {
+        await renderer.initialize();
+        rendererReady = true;
+      }
+
+      final nextStream = await navigator.mediaDevices.getUserMedia({
+        'video': {
+          'facingMode': nextFront ? 'user' : 'environment',
+          'width': 640,
+          'height': 480,
+          'frameRate': 15,
+        },
+        'audio': false,
+      });
+
+      if (!mounted) {
+        for (final t in nextStream.getTracks()) {
+          await t.stop();
+        }
+        await nextStream.dispose();
+        return;
+      }
+
+      final oldStream = source;
+      source = nextStream;
+      if (!rendererDisposed) {
+        renderer.srcObject = nextStream;
+      }
+
+      final newTracks = nextStream.getVideoTracks();
+      if (peer != null && newTracks.isNotEmpty) {
+        final senders = await peer!.getSenders();
+        for (final sender in senders) {
+          if (sender.track?.kind == 'video') {
+            await sender.replaceTrack(newTracks.first);
+          }
+        }
+      }
+
+      if (oldStream != null) {
+        for (final t in oldStream.getTracks()) {
+          await t.stop();
+        }
+        await oldStream.dispose();
+      }
+
+      if (mounted) {
+        setState(() {
+          useFrontCamera = nextFront;
+          localPreviewActive = true;
+          message = nextFront
+              ? 'Cámara frontal activa · vista previa local'
+              : 'Cámara trasera activa · vista previa local';
+        });
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, e);
+    } finally {
+      if (mounted) setState(() => switchingCamera = false);
     }
   }
 
@@ -415,7 +522,7 @@ class _CameraScreenState extends State<CameraScreen>
     );
   }
 
-  Future<void> stop() async {
+  Future<void> stop({bool keepLocalSource = false}) async {
     generation++;
     renewal?.cancel();
     renewal = null;
@@ -426,15 +533,19 @@ class _CameraScreenState extends State<CameraScreen>
     final oldPeer = peer;
     peer = null;
     await oldPeer?.close();
-    if (rendererReady && !rendererDisposed) renderer.srcObject = null;
-    final captured = source;
-    source = null;
-    if (captured != null) {
-      for (final track in captured.getTracks()) {
-        await track.stop();
+
+    if (!keepLocalSource) {
+      if (rendererReady && !rendererDisposed) renderer.srcObject = null;
+      final captured = source;
+      source = null;
+      if (captured != null) {
+        for (final track in captured.getTracks()) {
+          await track.stop();
+        }
+        await captured.dispose();
       }
-      await captured.dispose();
     }
+
     final endpoint = mediaEndpoint, token = leaseToken;
     mediaEndpoint = null;
     leaseToken = null;
@@ -443,6 +554,11 @@ class _CameraScreenState extends State<CameraScreen>
     if (mounted) {
       setState(() {
         connected = false;
+        publishing = keepLocalSource && source != null;
+        localPreviewActive = keepLocalSource && source != null;
+        if (!keepLocalSource) {
+          useFrontCamera = false;
+        }
         analysis = {};
       });
     }
@@ -469,7 +585,7 @@ class _CameraScreenState extends State<CameraScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (shouldPauseCamera(state)) unawaited(stop());
+    if (shouldPauseCamera(state)) unawaited(stop(keepLocalSource: false));
   }
 
   @override
@@ -477,7 +593,7 @@ class _CameraScreenState extends State<CameraScreen>
     settingsTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(
-      stop().whenComplete(() async {
+      stop(keepLocalSource: false).whenComplete(() async {
         if (rendererReady && !rendererDisposed) {
           rendererDisposed = true;
           await renderer.dispose();
@@ -509,6 +625,7 @@ class _CameraScreenState extends State<CameraScreen>
   @override
   Widget build(BuildContext context) {
     final admin = AppScope.of(context).user!.admin;
+    final showVideo = rendererReady && (connected || localPreviewActive);
     return PageFrame(
       title: txt(widget.camera['nombre']),
       children: [
@@ -523,7 +640,7 @@ class _CameraScreenState extends State<CameraScreen>
                 color: Colors.black,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: rendererReady
+              child: showVideo
                   ? Center(
                       child: AspectRatio(
                         aspectRatio: 4 / 3,
@@ -597,6 +714,16 @@ class _CameraScreenState extends State<CameraScreen>
               icon: const Icon(Icons.camera_alt_outlined),
               label: const Text('Transmitir desde este teléfono'),
             ),
+            if (localPreviewActive || source != null) ...[
+              gap(8),
+              OutlinedButton.icon(
+                onPressed: busy || switchingCamera ? null : switchCamera,
+                icon: const Icon(Icons.cameraswitch),
+                label: Text(
+                  useFrontCamera ? 'Usar cámara trasera' : 'Usar cámara frontal',
+                ),
+              ),
+            ],
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text(
@@ -605,7 +732,7 @@ class _CameraScreenState extends State<CameraScreen>
               ),
             ),
             OutlinedButton.icon(
-              onPressed: () => stop(),
+              onPressed: () => stop(keepLocalSource: false),
               icon: const Icon(Icons.stop),
               label: const Text('Detener'),
             ),

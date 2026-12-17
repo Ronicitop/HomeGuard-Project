@@ -8,6 +8,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+
 export const dateTime = (value: string) =>
   new Intl.DateTimeFormat("es-BO", {
     timeZone: "America/La_Paz",
@@ -16,6 +17,7 @@ export const dateTime = (value: string) =>
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(value));
+
 export const labels: Record<string, string> = {
   NEW: "Nuevo",
   ACKNOWLEDGED: "Revisado",
@@ -28,6 +30,7 @@ export const labels: Record<string, string> = {
   LIVE: "En vivo",
   REPLAY: "Grabación",
   SIMULATED: "Simulación",
+  MANUAL: "Reporte manual",
   CRITICAL: "Crítica",
   WARNING: "Atención",
   INFO: "Información",
@@ -57,6 +60,56 @@ export const labels: Record<string, string> = {
   SENT: "Aceptado por proveedor",
   SKIPPED: "Omitido",
 };
+
+export function formatEventTitle(
+  summary: string | null | undefined,
+  eventType?: string | null,
+): string {
+  const raw = (summary ?? "").trim();
+  const normalized = raw.toLowerCase();
+  const type = (eventType ?? "").toUpperCase();
+
+  const cleaned = raw
+    .replace(/^simulaci[oó]n:\s*/i, "")
+    .replace(/^evento de demostraci[oó]n:\s*/i, "")
+    .replace(/^reporte manual:\s*/i, "")
+    .replace(/\.+$/, "")
+    .trim();
+
+  const cleanedLower = cleaned.toLowerCase();
+  if (
+    cleaned &&
+    cleanedLower !== "posible caída e inmovilidad observada" &&
+    cleanedLower !== "posible caida e inmovilidad observada"
+  ) {
+    return `${cleaned.charAt(0).toUpperCase()}${cleaned.slice(1)}`;
+  }
+
+  if (
+    type === "POSSIBLE_FALL" ||
+    normalized.includes("posible caída") ||
+    normalized.includes("posible caida") ||
+    normalized.includes("inmovilidad")
+  ) {
+    return "Posible caída en el hogar";
+  }
+
+  if (
+    type === "INTRUSION" ||
+    normalized.includes("intrusión") ||
+    normalized.includes("intrusion") ||
+    normalized.includes("zona protegida")
+  ) {
+    return "Aviso de movimiento o acceso";
+  }
+
+  if (!cleaned) {
+    return type === "SYSTEM" ? "Aviso del sistema" : "Evento en el hogar";
+  }
+
+  return `${cleaned.charAt(0).toUpperCase()}${cleaned.slice(1)}`;
+}
+
 export function Badge({ value }: { value: string }) {
   return (
     <span className={`badge badge-${value.toLowerCase()}`}>
@@ -64,6 +117,7 @@ export function Badge({ value }: { value: string }) {
     </span>
   );
 }
+
 export function PageTitle({
   eyebrow,
   title,
@@ -86,6 +140,7 @@ export function PageTitle({
     </div>
   );
 }
+
 export function Panel({
   title,
   description,
@@ -114,6 +169,7 @@ export function Panel({
     </section>
   );
 }
+
 export function Notice({
   children,
   tone = "info",
@@ -131,6 +187,7 @@ export function Notice({
     </div>
   );
 }
+
 export function Empty({
   icon,
   title,
@@ -151,6 +208,7 @@ export function Empty({
     </div>
   );
 }
+
 export function Loading() {
   return (
     <div className="loading" role="status">
@@ -159,6 +217,7 @@ export function Loading() {
     </div>
   );
 }
+
 export function ResourceError({
   message,
   retry,
@@ -176,6 +235,7 @@ export function ResourceError({
     </Notice>
   );
 }
+
 export function SeeAll({ to, children }: { to: string; children: ReactNode }) {
   return (
     <Link className="text-button" to={to}>

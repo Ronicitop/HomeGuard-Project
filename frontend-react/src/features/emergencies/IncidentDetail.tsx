@@ -12,7 +12,9 @@ import {
   Loading,
   ResourceError,
   dateTime,
+  formatEventTitle,
 } from "../../shared/ui";
+
 export function IncidentDetail() {
   const { id } = useParams();
   const r = useResource<IncidentView>(`/emergencies/${id}`, 3000);
@@ -42,12 +44,20 @@ export function IncidentDetail() {
   }
   if (r.error) return <ResourceError message={r.error} retry={r.reload} />;
   if (!r.data) return <Loading />;
-  const i = r.data,
+  const i = r.data as IncidentView & {
+      title?: string;
+      summary?: string;
+      event_type?: string;
+    },
     remaining = Math.max(
       0,
       Math.ceil((Date.parse(i.response_deadline) - now) / 1000),
     ),
-    canRespond = !["CANCELLED", "CLOSED", "FAILED"].includes(i.state);
+    canRespond = !["CANCELLED", "CLOSED", "FAILED"].includes(i.state),
+    friendlyTitle = formatEventTitle(
+      i.title ?? i.summary,
+      i.event_type ?? "POSSIBLE_FALL",
+    );
   return (
     <>
       <Link to="/emergencies" className="back-link">
@@ -56,7 +66,7 @@ export function IncidentDetail() {
       </Link>
       <PageTitle
         eyebrow="RESPUESTA AL INCIDENTE"
-        title="Posible caída"
+        title={friendlyTitle}
         description={`Abierto el ${dateTime(i.created_at)} · Central de demostración`}
       />
       <Badge value={i.state} />

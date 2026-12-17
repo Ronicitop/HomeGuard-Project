@@ -1,5 +1,6 @@
 export type Role = "ADMINISTRADOR" | "RESIDENTE" | "INVITADO";
-export type Source = "LIVE" | "REPLAY" | "SIMULATED";
+export type Source = "LIVE" | "REPLAY" | "SIMULATED" | "MANUAL";
+export type DetectionSource = Exclude<Source, "MANUAL">;
 export type Category = "SECURITY" | "MOVEMENT" | "EMERGENCY" | "SYSTEM";
 export type EventStatus =
   | "NEW"
@@ -23,7 +24,7 @@ export interface DetectionProposed {
   stream_session_id: string;
   rule_version_id: string;
   occurred_at: string;
-  source: Source;
+  source: DetectionSource;
   event_type: string;
   category: Category;
   severity: Severity;

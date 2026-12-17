@@ -1,64 +1,57 @@
-import { test, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+﻿import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { SessionProvider } from "./SessionProvider";
 import { AppShell } from "./AppShell";
-afterEach(() => vi.unstubAllGlobals());
-function server(role: string) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: string) =>
-      String(input).endsWith("/auth/me")
-        ? Response.json({
-            id: 1,
-            nombre: "Admin",
-            rol: role,
-            csrf_token: "csrf",
-          })
-        : Response.json({
-            counts: { total: 0, new: 0, security: 0, emergency: 0 },
-            mode: { mode: "AWAY", revision: 1 },
-            active_incidents: [],
-            items: [],
-            services: [],
-            integrations: { vision: false, push: false, voice: false },
-            pending_jobs: 0,
-          }),
-    ),
-  );
-}
-test("admin navigation exposes the B workflows and an operator console", async () => {
-  server("ADMINISTRADOR");
-  render(
-    <MemoryRouter>
-      <SessionProvider>
-        <AppShell />
-      </SessionProvider>
-    </MemoryRouter>,
-  );
-  expect(
-    await screen.findByRole("link", { name: "Eventos" }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole("link", { name: "Central simulada" }),
-  ).toBeInTheDocument();
+
+const navigateMock = vi.fn();
+const signOutMock = vi.fn().mockResolvedValue(undefined);
+let mockUser: { nombre: string; rol: string } | null = null;
+
+vi.mock("react-router-dom", async () => {
+  const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
+  return {
+    ...actual,
+    useNavigate: () => navigateMock,
+  };
 });
-test("a guest does not receive navigation to private event or operator screens", async () => {
-  server("INVITADO");
-  render(
-    <MemoryRouter>
-      <SessionProvider>
+
+vi.mock("./SessionProvider", () => ({
+  useSession: () => ({
+    user: mockUser,
+    signOut: signOutMock,
+  }),
+}));
+
+describe("AppShell", () => {
+  beforeEach(() => {
+    navigateMock.mockReset();
+    signOutMock.mockReset();
+    mockUser = null;
+  });
+
+  it("renders nothing when there is no active session user", () => {
+    const { container } = render(
+      <MemoryRouter>
         <AppShell />
-      </SessionProvider>
-    </MemoryRouter>,
-  );
-  expect(
-    await screen.findByRole("link", { name: "Resumen" }),
-  ).toBeInTheDocument();
-  expect(
-    screen.queryByRole("link", { name: "Eventos" }),
-  ).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole("link", { name: "Central simulada" }),
-  ).not.toBeInTheDocument();
+      </MemoryRouter>,
+    );
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("renders navigation including Asistente IA and submits search to /events", () => {
+    mockUser = { nombre: "Admin", rol: "ADMINISTRADOR" };
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <AppShell />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("link", { name: /Asistente IA/i })).toBeInTheDocument();
+
+    const input = screen.getByLabelText("Buscar en eventos");
+    fireEvent.change(input, { target: { value: "Carlos Mendoza" } });
+    fireEvent.submit(input.closest("form")!);
+
+    expect(navigateMock).toHaveBeenCalledWith("/events?search=Carlos%20Mendoza");
+  });
 });

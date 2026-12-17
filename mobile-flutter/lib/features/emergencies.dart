@@ -79,30 +79,36 @@ class _IncidentTile extends StatelessWidget {
   final VoidCallback? onTap;
   const _IncidentTile({required this.incident, this.onTap});
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: const Icon(Icons.monitor_heart_outlined, color: brand),
-    title: const Text('Posible caída · Demostración'),
-    subtitle: Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(boTime(incident['created_at'])),
-          gap(6),
-          StatusBadge(incident['state']),
-        ],
-      ),
-    ),
-    trailing: const Icon(Icons.chevron_right),
-    onTap:
-        onTap ??
-        () => openPage(
-          context,
-          'Incidente',
-          IncidentScreen(id: txt(incident['id'])),
+  Widget build(BuildContext context) {
+    final titleText = friendlyEventTitle(
+      (incident['title'] ?? incident['summary'])?.toString(),
+      eventType: incident['event_type']?.toString() ?? 'POSSIBLE_FALL',
+    );
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.monitor_heart_outlined, color: brand),
+      title: Text(titleText),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(boTime(incident['created_at'])),
+            gap(6),
+            StatusBadge(incident['state']),
+          ],
         ),
-  );
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap:
+          onTap ??
+          () => openPage(
+            context,
+            'Incidente',
+            IncidentScreen(id: txt(incident['id'])),
+          ),
+    );
+  }
 }
 
 class _EmergencyConfiguration extends StatefulWidget {
@@ -615,7 +621,7 @@ class IncidentScreen extends StatelessWidget {
     final user = AppScope.of(context).user;
     if (user == null || user.guest) return const _Denied();
     return PageFrame(
-      title: 'Posible caída',
+      title: friendlyEventTitle(null, eventType: 'POSSIBLE_FALL'),
       subtitle: 'Respuesta al incidente de demostración.',
       children: [
         const BannerNote(_simulationNotice),

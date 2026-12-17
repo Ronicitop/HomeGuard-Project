@@ -9,6 +9,7 @@ import { fail } from "../http/errors";
 const resident = new Set([
   "dashboard.read",
   "events.read",
+  "events.create",
   "events.update",
   "cameras.read",
   "connections.read",

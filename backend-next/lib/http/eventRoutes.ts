@@ -9,6 +9,7 @@ import {
   latestSseSequence,
 } from "../events/eventService";
 import { createDemoEvent } from "../events/demoService";
+import { createManualIncidentReport } from "../events/manualReportService";
 import { requireSession } from "../auth/sessionService";
 import { fail } from "./errors";
 export async function eventRoutes(
@@ -18,6 +19,33 @@ export async function eventRoutes(
 ): Promise<Response | null> {
   const method = request.method,
     url = new URL(request.url);
+  if (p.join("/") === "events/reports" && method === "POST") {
+    const input = await body(
+      request,
+      z
+        .object({
+          incident_type: z.enum([
+            "RESTRICTED_AREA_ACCESS",
+            "AFTER_HOURS_ACTIVITY",
+            "POSSIBLE_PROPERTY_REMOVAL",
+            "OTHER",
+          ]),
+          person_mentioned: z.string().trim().max(100).optional(),
+          zone: z.string().trim().max(100).optional(),
+          details: z.string().trim().min(10).max(2000),
+          occurred_at: z.string().datetime({ offset: true }),
+        })
+        .strict(),
+    );
+    return json(
+      await createManualIncidentReport(
+        ctx,
+        input,
+        request.headers.get("idempotency-key") || "",
+      ),
+      201,
+    );
+  }
   if (p.join("/") === "demo/events" && method === "POST") {
     const input = await body(
       request,

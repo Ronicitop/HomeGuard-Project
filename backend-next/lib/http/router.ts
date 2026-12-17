@@ -10,6 +10,7 @@ import { connectionRoutes, deviceRoutes } from "./connectionRoutes";
 import { requireSession, assertOrigin } from "../auth/sessionService";
 import { cors, json, errorResponse } from "./response";
 import { AppError } from "./errors";
+import { assistantRoutes } from "./assistantRoutes";
 export async function handleApi(
   request: Request,
   segments: string[],
@@ -31,6 +32,7 @@ export async function handleApi(
       platformRoutes,
       notificationRoutes,
       connectionRoutes,
+      assistantRoutes,
     ]) {
       const response = await route(request, segments, ctx);
       if (response) return cors(response, request);

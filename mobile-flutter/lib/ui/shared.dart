@@ -8,6 +8,53 @@ const brand = Color(0xff16765b),
     ink = Color(0xff203831),
     muted = Color(0xff65766d),
     canvas = Color(0xfff5f7f5);
+
+String friendlyEventTitle(String? summary, {String? eventType}) {
+  final raw = (summary ?? '').trim();
+  final lower = raw.toLowerCase();
+  final type = (eventType ?? '').toUpperCase();
+
+  final cleaned = raw
+      .replaceFirst(RegExp(r'^simulaci[oó]n:\s*', caseSensitive: false), '')
+      .replaceFirst(
+        RegExp(r'^evento de demostraci[oó]n:\s*', caseSensitive: false),
+        '',
+      )
+      .replaceFirst(
+        RegExp(r'^reporte manual:\s*', caseSensitive: false),
+        '',
+      )
+      .replaceAll(RegExp(r'\.+$'), '')
+      .trim();
+
+  final cleanedLower = cleaned.toLowerCase();
+  if (cleaned.isNotEmpty &&
+      cleanedLower != 'posible caída e inmovilidad observada' &&
+      cleanedLower != 'posible caida e inmovilidad observada') {
+    return '${cleaned[0].toUpperCase()}${cleaned.substring(1)}';
+  }
+
+  if (type == 'POSSIBLE_FALL' ||
+      lower.contains('posible caída') ||
+      lower.contains('posible caida') ||
+      lower.contains('inmovilidad')) {
+    return 'Posible caída en el hogar';
+  }
+
+  if (type == 'INTRUSION' ||
+      lower.contains('intrusión') ||
+      lower.contains('intrusion') ||
+      lower.contains('zona protegida')) {
+    return 'Aviso de movimiento o acceso';
+  }
+
+  if (cleaned.isEmpty) {
+    return type == 'SYSTEM' ? 'Aviso del sistema' : 'Evento en el hogar';
+  }
+
+  return '${cleaned[0].toUpperCase()}${cleaned.substring(1)}';
+}
+
 ThemeData homeTheme() => ThemeData(
   useMaterial3: true,
   colorScheme: ColorScheme.fromSeed(
@@ -270,6 +317,7 @@ Future<bool> askConfirmation(
       ),
     ) ??
     false;
+
 void openPage(BuildContext context, String title, Widget body) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(

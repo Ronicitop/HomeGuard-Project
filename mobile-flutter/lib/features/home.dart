@@ -100,8 +100,17 @@ class DashboardScreen extends StatelessWidget {
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.health_and_safety_outlined),
-                        title: Text(label(i['state'])),
-                        subtitle: Text(boTime(i['created_at'])),
+                        title: Text(
+                          friendlyEventTitle(
+                            (i['title'] ?? i['summary'])?.toString(),
+                            eventType:
+                                i['event_type']?.toString() ?? 'POSSIBLE_FALL',
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${label(i['state'])} · ${boTime(i['created_at'])}',
+                        ),
+                        trailing: StatusBadge(i['state']),
                         onTap: () => openPage(
                           context,
                           'Emergencia',

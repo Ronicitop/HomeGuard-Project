@@ -603,6 +603,107 @@
         }
       }
     },
+    "/events/reports": {
+      "post": {
+        "summary": "Registrar reporte manual de incidente",
+        "operationId": "post__events_reports",
+        "tags": ["events"],
+        "description": "Guarda un relato no verificado como evento de seguridad. No identifica personas ni activa alarmas, llamadas o grabaciones.",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "bearerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "incident_type": {
+                    "type": "string",
+                    "enum": [
+                      "RESTRICTED_AREA_ACCESS",
+                      "AFTER_HOURS_ACTIVITY",
+                      "POSSIBLE_PROPERTY_REMOVAL",
+                      "OTHER"
+                    ]
+                  },
+                  "person_mentioned": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "zone": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "details": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 2000
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": ["incident_type", "details", "occurred_at"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reporte guardado en el historial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada o clave de idempotencia inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente"
+          }
+        }
+      }
+    },
     "/demo/events": {
       "post": {
         "summary": "Crear evento explícitamente simulado",
@@ -3022,7 +3123,7 @@
           },
           "source": {
             "type": "string",
-            "enum": ["LIVE", "REPLAY", "SIMULATED"]
+            "enum": ["LIVE", "REPLAY", "SIMULATED", "MANUAL"]
           },
           "category": {
             "type": "string",

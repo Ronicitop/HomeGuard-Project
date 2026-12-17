@@ -7,7 +7,8 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { EventView } from "../../shared/models";
-import { Badge, dateTime } from "../../shared/ui";
+import { Badge, dateTime, formatEventTitle } from "../../shared/ui";
+
 export function EventList({
   items,
   compact = false,
@@ -26,6 +27,7 @@ export function EventList({
               : event.category === "MOVEMENT"
                 ? Footprints
                 : Activity;
+        const friendlyTitle = formatEventTitle(event.summary, event.event_type);
         return (
           <Link className="event-row" key={event.id} to={`/events/${event.id}`}>
             <span
@@ -34,7 +36,7 @@ export function EventList({
               <Icon size={20} />
             </span>
             <div className="event-copy">
-              <div className="event-title">{event.summary}</div>
+              <div className="event-title">{friendlyTitle}</div>
               <div className="event-meta">
                 <time dateTime={event.occurred_at}>
                   {dateTime(event.occurred_at)}
@@ -45,7 +47,9 @@ export function EventList({
                     ? "Cámara en vivo"
                     : event.source === "REPLAY"
                       ? "Grabación"
-                      : "Evento de demostración"}
+                      : event.source === "MANUAL"
+                        ? "Reporte manual"
+                        : "Evento de demostración"}
                 </span>
               </div>
             </div>

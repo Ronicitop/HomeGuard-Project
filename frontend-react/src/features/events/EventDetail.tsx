@@ -21,7 +21,9 @@ import {
   Empty,
   dateTime,
   labels,
+  formatEventTitle,
 } from "../../shared/ui";
+
 interface Detail extends EventView {
   jobs: {
     id: string;
@@ -31,6 +33,7 @@ interface Detail extends EventView {
   }[];
   notifications: { id: string; status: string; error_code: string | null }[];
 }
+
 export function EventDetail() {
   const { id } = useParams();
   const resource = useResource<Detail>(`/events/${id}`, 5000);
@@ -42,6 +45,7 @@ export function EventDetail() {
     5000,
     Boolean(event?.decisions.clip_requested),
   );
+
   async function update(status: EventStatus) {
     if (!event) return;
     setBusy(true);
@@ -58,9 +62,13 @@ export function EventDetail() {
       setBusy(false);
     }
   }
+
   if (resource.error)
     return <ResourceError message={resource.error} retry={resource.reload} />;
   if (!event) return <Loading />;
+
+  const friendlyTitle = formatEventTitle(event.summary, event.event_type);
+
   return (
     <>
       <Link className="back-link" to="/events">
@@ -69,7 +77,7 @@ export function EventDetail() {
       </Link>
       <PageTitle
         eyebrow="DETALLE DEL EVENTO"
-        title={event.summary}
+        title={friendlyTitle}
         description={`${dateTime(event.occurred_at)} · Hora de Bolivia`}
       />
       <div className="detail-badges">
@@ -206,6 +214,25 @@ export function EventDetail() {
               <dt>Clip solicitado</dt>
               <dd>{event.decisions.clip_requested ? "Sí" : "No"}</dd>
             </dl>
+            {event.source === "MANUAL" && (
+              <>
+                <h3>Datos del reporte</h3>
+                <dl className="context-list">
+                  <dt>Persona mencionada</dt>
+                  <dd>
+                    {String(event.evidence.person_mentioned || "No indicada")}
+                  </dd>
+                  <dt>Zona</dt>
+                  <dd>{String(event.evidence.zone || "No indicada")}</dd>
+                  <dt>Relato</dt>
+                  <dd>{String(event.evidence.details || "Sin detalle")}</dd>
+                </dl>
+                <p className="text-small muted">
+                  Es un reporte manual y no una identificación o verificación
+                  automática de los hechos.
+                </p>
+              </>
+            )}
           </Panel>
         </div>
       </div>

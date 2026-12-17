@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import { ListFilter, Search, Inbox } from "lucide-react";
 import { useState } from "react";
 import { useResource } from "../../shared/useResource";
+import { useSession } from "../../app/SessionProvider";
 import type { EventView, Page } from "../../shared/models";
 import {
   PageTitle,
@@ -11,7 +12,9 @@ import {
   Loading,
 } from "../../shared/ui";
 import { EventList } from "./EventList";
+import { ManualIncidentForm } from "./ManualIncidentForm";
 export function EventsPage() {
+  const { user } = useSession();
   const [params, setParams] = useSearchParams();
   const [cursor, setCursor] = useState<string | null>(null);
   const query = new URLSearchParams(params);
@@ -32,6 +35,7 @@ export function EventsPage() {
         title="Cada evento, en contexto"
         description="Revisá la actividad de tu hogar y decidí qué necesita atención."
       />
+      {user?.rol !== "INVITADO" && <ManualIncidentForm />}
       <Panel>
         <div className="filter-bar">
           <div className="input-icon search-filter">
@@ -75,6 +79,7 @@ export function EventsPage() {
             <option value="LIVE">En vivo</option>
             <option value="REPLAY">Grabación</option>
             <option value="SIMULATED">Simulación</option>
+            <option value="MANUAL">Reporte manual</option>
           </select>
         </div>
         {resource.error ? (

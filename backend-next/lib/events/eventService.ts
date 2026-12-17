@@ -21,7 +21,13 @@ export async function listEvents(
     }
   if (filter.search) {
     args.push(`%${filter.search.slice(0, 100).replace(/[\\%_]/g, "\\$&")}%`);
-    where.push(`e.summary ILIKE $${args.length}`);
+    const p = `$${args.length}`;
+    where.push(`(
+      e.summary ILIKE ${p}
+      OR COALESCE(e.evidence->>'person_mentioned', '') ILIKE ${p}
+      OR COALESCE(e.evidence->>'zone', '') ILIKE ${p}
+      OR COALESCE(e.evidence->>'details', '') ILIKE ${p}
+    )`);
   }
   if (cursor) {
     try {

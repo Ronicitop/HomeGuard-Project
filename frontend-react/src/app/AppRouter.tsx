@@ -14,6 +14,8 @@ import { OperatorConsole } from "../features/emergencies/OperatorConsole";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { Loading, Notice } from "../shared/ui";
 import { ConnectionsPage } from "../features/connections/ConnectionsPage";
+import { AssistantPage } from "../features/assistant/AssistantPage";
+
 function Allowed({
   children,
   admin = false,
@@ -31,6 +33,7 @@ function Allowed({
     );
   return children;
 }
+
 function Screens() {
   const { user, loading } = useSession();
   if (loading)
@@ -117,6 +120,14 @@ function Screens() {
           }
         />
         <Route
+          path="assistant"
+          element={
+            <Allowed>
+              <AssistantPage />
+            </Allowed>
+          }
+        />
+        <Route
           path="operator"
           element={
             <Allowed admin>
@@ -144,6 +155,7 @@ function Screens() {
     </Routes>
   );
 }
+
 export function AppRouter() {
   return (
     <BrowserRouter>

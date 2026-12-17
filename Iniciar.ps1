@@ -1,4 +1,4 @@
-param([switch]$SinNavegador,[string]$Interfaz='127.0.0.1',[switch]$ConSimulador)
+﻿param([switch]$SinNavegador,[string]$Interfaz='127.0.0.1',[switch]$ConSimulador)
 $ErrorActionPreference='Stop';$projectRoot=$PSScriptRoot
 . (Join-Path $projectRoot 'scripts\SafeProcess.ps1')
 if ($Interfaz -ne '127.0.0.1') {
@@ -12,7 +12,7 @@ $env:HG_WEB_ORIGIN="http://localhost:5173,http://127.0.0.1:5173,http://localhost
 if($Interfaz -ne '127.0.0.1'){$env:HG_WEB_ORIGIN+=",http://${Interfaz}:5173,http://${Interfaz}:5174"}
 $nodeExe=(Get-Command node.exe).Source;$logs=Join-Path $projectRoot '.local\logs'
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
-$pgBin=if($env:HG_PG_BIN){$env:HG_PG_BIN}else{'C:\Program Files\PostgreSQL\18\bin'}
+$pgBin=if($env:HG_PG_BIN){$env:HG_PG_BIN}elseif(Test-Path 'C:\Program Files\PostgreSQL\18\bin'){'C:\Program Files\PostgreSQL\18\bin'}else{'C:\Program Files\PostgreSQL\17\bin'}
 function Start-HomeGuardNode([string]$Name,[string]$Entry,[string[]]$NodeArgs,[int]$Port,[string]$WorkingDirectory,[switch]$Tsx) {
     $pidFile=Join-Path $projectRoot ".local\$Name.pid"
     if(Test-Path -LiteralPath $pidFile){$serviceProcessId=[int](Get-Content -LiteralPath $pidFile);$existing=Get-CimInstance Win32_Process -Filter "ProcessId=$serviceProcessId";if(Test-HomeGuardProcess $existing $projectRoot $Entry $nodeExe){Write-Host "$Name ya esta funcionando.";return}}
@@ -26,8 +26,10 @@ function Start-HomeGuardNode([string]$Name,[string]$Entry,[string[]]$NodeArgs,[i
     if($Port -gt 0){$deadline=(Get-Date).AddSeconds(35);while(-not(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue)){if((Get-Date) -gt $deadline){throw "$Name no abrio su puerto. Revisa los logs."};Start-Sleep -Milliseconds 300}}
 }
 $pgData=Join-Path $projectRoot '.local\pgdata'
-& (Join-Path $pgBin 'pg_ctl.exe') -D $pgData status *> $null
-if($LASTEXITCODE -ne 0){& (Join-Path $pgBin 'pg_ctl.exe') -D $pgData -l (Join-Path $logs 'postgres.log') -w start;if($LASTEXITCODE -ne 0){throw 'No se pudo iniciar PostgreSQL.'}}
+if (Test-Path $pgData) {
+    & (Join-Path $pgBin 'pg_ctl.exe') -D $pgData status *> $null
+    if($LASTEXITCODE -ne 0){& (Join-Path $pgBin 'pg_ctl.exe') -D $pgData -l (Join-Path $logs 'postgres.log') -w start;if($LASTEXITCODE -ne 0){throw 'No se pudo iniciar PostgreSQL.'}}
+}
 if(-not(Test-Path (Join-Path $projectRoot '.local\broker-users.json'))){throw 'Ejecuta primero scripts\Preparar.ps1.'}
 Start-HomeGuardNode 'mqtt' (Join-Path $projectRoot 'scripts\broker.cjs') @() 1883 $projectRoot
 $backend=Join-Path $projectRoot 'backend-next'

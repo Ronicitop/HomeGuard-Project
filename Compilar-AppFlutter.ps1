@@ -1,4 +1,4 @@
-param([string]$Servidor='',[switch]$Release,[ValidateSet('android-arm64','android-arm','android-x64')][string]$Arquitectura='android-arm64',[string]$ConfiguracionFirebase='')
+param([string]$Servidor='http://192.168.100.33:3000',[switch]$Release,[ValidateSet('android-arm64','android-arm','android-x64')][string]$Arquitectura='android-arm64',[string]$ConfiguracionFirebase='')
 $ErrorActionPreference='Stop';$projectRoot=$PSScriptRoot
 $toolchain=Join-Path $projectRoot '.local\android-toolchain\env.ps1';if(Test-Path -LiteralPath $toolchain){. $toolchain}
 $buildArgs=@('build','apk',$(if($Release){'--release'}else{'--debug'}),'--target-platform',$Arquitectura,'--split-per-abi')

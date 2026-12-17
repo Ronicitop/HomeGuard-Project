@@ -26,7 +26,9 @@ import {
   Empty,
   ResourceError,
   dateTime,
+  formatEventTitle,
 } from "../../shared/ui";
+
 const emptyProfile: EmergencyProfile = {
   contact_name: "",
   address: "",
@@ -35,6 +37,7 @@ const emptyProfile: EmergencyProfile = {
   fictitious_data_confirmed: false,
   revision: 0,
 };
+
 export function EmergenciesPage() {
   const { user } = useSession(),
     admin = user?.rol === "ADMINISTRADOR";
@@ -46,10 +49,12 @@ export function EmergenciesPage() {
     [busy, setBusy] = useState(""),
     [message, setMessage] = useState(""),
     [error, setError] = useState("");
+
   const draft =
     draftOverride && draftOverride.revision === (profile.data?.revision || 0)
       ? draftOverride
       : profile.data || emptyProfile;
+
   const policyDraft: EmergencyPolicy =
     policyOverride && policyOverride.revision === (policy.data?.revision || 0)
       ? policyOverride
@@ -60,6 +65,7 @@ export function EmergenciesPage() {
           transport: "SIMULATED",
           revision: 0,
         };
+
   async function saveProfile(e: FormEvent) {
     e.preventDefault();
     setBusy("profile");
@@ -78,6 +84,7 @@ export function EmergenciesPage() {
       setBusy("");
     }
   }
+
   async function savePolicy(e: FormEvent) {
     e.preventDefault();
     setBusy("policy");
@@ -98,6 +105,7 @@ export function EmergenciesPage() {
       setBusy("");
     }
   }
+
   async function simulate() {
     setBusy("demo");
     setError("");
@@ -117,6 +125,7 @@ export function EmergenciesPage() {
       setBusy("");
     }
   }
+
   return (
     <>
       <PageTitle
@@ -151,23 +160,39 @@ export function EmergenciesPage() {
           <ResourceError message={incidents.error} retry={incidents.reload} />
         ) : incidents.data?.items.length ? (
           <div className="incident-list">
-            {incidents.data.items.map((i) => (
-              <Link
-                to={`/emergencies/${i.id}`}
-                className="incident-row"
-                key={i.id}
-              >
-                <span className="event-icon event-icon-emergency">
-                  <HeartPulse size={21} />
-                </span>
-                <div>
-                  <strong>Posible caída · Demostración</strong>
-                  <p className="muted text-small">{dateTime(i.created_at)}</p>
-                </div>
-                <Badge value={i.state} />
-                <ArrowRight size={17} />
-              </Link>
-            ))}
+            {incidents.data.items.map((i) => {
+              const inc = i as IncidentView & {
+                summary?: string;
+                title?: string;
+                event_type?: string;
+                source?: string;
+              };
+              const incidentTitle = formatEventTitle(
+                inc.title ?? inc.summary,
+                inc.event_type ?? "POSSIBLE_FALL",
+              );
+              const isSim = inc.source === "SIMULATED" || !inc.source;
+              return (
+                <Link
+                  to={`/emergencies/${i.id}`}
+                  className="incident-row"
+                  key={i.id}
+                >
+                  <span className="event-icon event-icon-emergency">
+                    <HeartPulse size={21} />
+                  </span>
+                  <div>
+                    <strong>{incidentTitle}</strong>
+                    <p className="muted text-small">
+                      {dateTime(i.created_at)}
+                      {isSim ? " · Modo de prueba" : ""}
+                    </p>
+                  </div>
+                  <Badge value={i.state} />
+                  <ArrowRight size={17} />
+                </Link>
+              );
+            })}
           </div>
         ) : (
           <Empty

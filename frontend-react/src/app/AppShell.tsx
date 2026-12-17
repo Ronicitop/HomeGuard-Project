@@ -24,12 +24,14 @@ import {
   X,
   LockKeyhole,
   Plug,
+  Bot,
 } from "lucide-react";
 import { useSession } from "./SessionProvider";
 import { API_BASE, refreshData, errorMessage } from "../shared/api";
 import { Notice } from "../shared/ui";
 const navigation = [
   { path: "/", label: "Resumen", icon: LayoutDashboard },
+  { path: "/assistant", label: "Asistente IA", icon: Bot },
   { path: "/cameras", label: "Cámaras", icon: Camera },
   { path: "/connections", label: "Conexiones", icon: Plug },
   { path: "/people", label: "Personas", icon: Users },

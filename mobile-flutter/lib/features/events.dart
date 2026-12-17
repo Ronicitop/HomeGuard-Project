@@ -160,46 +160,52 @@ class EventTile extends StatelessWidget {
   final Json event;
   const EventTile(this.event, {super.key});
   @override
-  Widget build(BuildContext context) => Card(
-    child: InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: () =>
-          openPage(context, 'Evento', EventScreen(id: txt(event['id']))),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  event['category'] == 'EMERGENCY'
-                      ? Icons.health_and_safety_outlined
-                      : Icons.notifications_outlined,
-                  color: brand,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    txt(event['summary']),
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+  Widget build(BuildContext context) {
+    final titleText = friendlyEventTitle(
+      event['summary']?.toString(),
+      eventType: event['event_type']?.toString(),
+    );
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () =>
+            openPage(context, 'Evento', EventScreen(id: txt(event['id']))),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    event['category'] == 'EMERGENCY'
+                        ? Icons.health_and_safety_outlined
+                        : Icons.notifications_outlined,
+                    color: brand,
                   ),
-                ),
-                const Icon(Icons.chevron_right),
-              ],
-            ),
-            gap(),
-            Text(
-              boTime(event['occurred_at']),
-              style: const TextStyle(fontSize: 12, color: muted),
-            ),
-            gap(),
-            badges([event['source'], event['status'], event['severity']]),
-          ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      titleText,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+              gap(),
+              Text(
+                boTime(event['occurred_at']),
+                style: const TextStyle(fontSize: 12, color: muted),
+              ),
+              gap(),
+              badges([event['source'], event['status'], event['severity']]),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class EventScreen extends StatelessWidget {
@@ -211,8 +217,12 @@ class EventScreen extends StatelessWidget {
     refreshSeconds: 5,
     builder: (context, value, reload) {
       final e = obj(value), session = AppScope.of(context);
+      final titleText = friendlyEventTitle(
+        e['summary']?.toString(),
+        eventType: e['event_type']?.toString(),
+      );
       return PageFrame(
-        title: txt(e['summary']),
+        title: titleText,
         subtitle: '${boTime(e['occurred_at'])} · Hora de Bolivia',
         children: [
           badges([e['source'], e['category'], e['severity'], e['status']]),

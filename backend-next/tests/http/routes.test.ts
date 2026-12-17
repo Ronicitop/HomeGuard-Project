@@ -1,8 +1,9 @@
-import { beforeAll, afterAll, test, expect } from "vitest";
+import { beforeAll, afterAll, test, expect, vi } from "vitest";
 import { pool, resetDatabase, HOME } from "../helpers";
 import { hashPassword } from "../../lib/auth/passwordService";
 import { handleApi } from "../../lib/http/router";
 import { legacyEndpoint } from "../../lib/http/legacyRoutes";
+import { runHomeGuardAgent } from "../../lib/ai/homeguardAgent";
 let token: string;
 let csrf: string;
 beforeAll(async () => {
@@ -148,6 +149,102 @@ test("explicit demo events are marked simulated and never create a real camera",
   const event = await response.json();
   expect(event.source).toBe("SIMULATED");
   expect(event.camera_id).toBeNull();
+});
+test("manual incident reports are recorded as unverified, household-scoped events", async () => {
+  const headers = {
+    cookie: `hg_session=${token}`,
+    origin: "http://localhost:5173",
+    "x-csrf-token": csrf,
+    "idempotency-key": "manual-report-1",
+  };
+  const report = {
+    incident_type: "RESTRICTED_AREA_ACCESS",
+    person_mentioned: "Empleado mencionado",
+    zone: "Oficina",
+    details: "Se reportó un ingreso fuera del horario acordado.",
+    occurred_at: new Date().toISOString(),
+  };
+  const response = await call("POST", "events/reports", report, headers);
+  expect(response.status).toBe(201);
+  const event = await response.json();
+  expect(event).toMatchObject({
+    source: "MANUAL",
+    category: "SECURITY",
+    event_type: "MANUAL_STAFF_REPORT",
+    severity: "WARNING",
+    status: "NEW",
+    evidence: {
+      incident_type: report.incident_type,
+      person_mentioned: report.person_mentioned,
+      zone: report.zone,
+      details: report.details,
+    },
+    decisions: {
+      manual_report: true,
+      notify_requested: false,
+      clip_requested: false,
+      alarm_requested: false,
+      emergency_requested: false,
+    },
+  });
+  const duplicate = await call("POST", "events/reports", report, headers);
+  expect((await duplicate.json()).id).toBe(event.id);
+  expect(
+    (
+      await pool.query("SELECT action FROM hg_audit WHERE entity_id=$1", [
+        event.id,
+      ])
+    ).rows[0].action,
+  ).toBe("event.manual_report_created");
+  expect(
+    (
+      await pool.query(
+        "SELECT event_name FROM hg_sse_log WHERE entity_id=$1 AND household_id=$2",
+        [event.id, HOME],
+      )
+    ).rows[0].event_name,
+  ).toBe("event.created");
+  vi.stubEnv("AZURE_OPENAI_ENDPOINT", "");
+  vi.stubEnv("AZURE_OPENAI_API_KEY", "");
+  vi.stubEnv("OPENAI_API_KEY", "");
+  try {
+    const assistant = await runHomeGuardAgent(
+      {
+        user_id: 1,
+        household_id: HOME,
+        role: "ADMINISTRADOR",
+        session_id: "test",
+      },
+      [],
+      "Muéstrame los incidentes recientes",
+    );
+    expect(assistant.reply).toContain("Reporte manual: Acceso a zona restringida");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+test("guest accounts cannot create manual incident reports", async () => {
+  const issued = await (
+    await call("POST", "auth/login", {
+      email: "guest@test.local",
+      password: "Test-HomeGuard-123!",
+      platform: "mobile",
+    })
+  ).json();
+  const response = await call(
+    "POST",
+    "events/reports",
+    {
+      incident_type: "OTHER",
+      details: "Reporte que no debe ser aceptado.",
+      occurred_at: new Date().toISOString(),
+    },
+    {
+      authorization: `Bearer ${issued.token}`,
+      "idempotency-key": "guest-manual-report",
+    },
+  );
+  expect(response.status).toBe(403);
 });
 test("emergency policies cannot enable real calling or run without a confirmed demo profile", async () => {
   const headers = {

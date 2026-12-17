@@ -11,6 +11,7 @@ import 'features/connections.dart';
 import 'features/emergencies.dart';
 import 'features/settings.dart';
 import 'ui/shared.dart';
+import 'features/assistant.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -250,6 +251,12 @@ class MoreScreen extends StatelessWidget {
         Section(
           title: 'Administrar y consultar',
           children: [
+            _link(
+              context,
+              Icons.smart_toy_outlined,
+              'Asistente IA',
+              const AssistantScreen(),
+            ),
             _link(
               context,
               Icons.cable,
